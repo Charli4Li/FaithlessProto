@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ebc3e4ebdbf84e40b1591ef7209a398, type: 3}
+  m_Name: Node_Boss
+  m_EditorClassIdentifier: Assembly-CSharp::Faithless.Progression.RoomNodeSO
+  roomId: Boss
+  displayName: Node_Boss
+  nodeType: 4
+  roomPrefab: {fileID: 8866232957951139758, guid: 0c6fba4afd77f9b40805986be02e9185, type: 3}
+  startUnlocked: 0
+  allowGoBack: 0
+  exits:
+  - gateLabel: Finish Demo
+    action: 3
+    rewardType: 0
+    targetNode: {fileID: 0}

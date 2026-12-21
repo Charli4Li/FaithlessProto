@@ -1,0 +1,248 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Faithless.Progression
+{
+    /// <summary>
+    /// Mutable runtime record for one room visit.
+    /// Lives only in memory (never inside a ScriptableObject) so going back
+    /// preserves whether enemies were defeated and which loot/healing items were taken.
+    /// </summary>
+    public sealed class RoomVisitRecord
+    {
+        private readonly HashSet<string> _collectedPickupIds = new();
+
+        public RoomNodeSO Node { get; }
+        public bool IsCleared { get; set; }
+        public IReadOnlyCollection<string> CollectedPickupIds => _collectedPickupIds;
+
+        public RoomVisitRecord(RoomNodeSO node)
+        {
+            Node = node;
+            IsCleared = node.StartUnlocked;
+        }
+
+        public bool HasCollected(string pickupId) =>
+            !string.IsNullOrEmpty(pickupId) && _collectedPickupIds.Contains(pickupId);
+
+        public bool MarkCollected(string pickupId) =>
+            !string.IsNullOrEmpty(pickupId) && _collectedPickupIds.Add(pickupId);
+    }
+
+    /// <summary>
+    /// Core room progression orchestrator.
+    /// Intentionally knows nothing about player stats, enemy AI, loot effects, or UI.
+    /// Those systems subscribe to the events below (PartySpawner, CombatManager,
+    /// LootSystem, AudioManager, FadeTransition, SaveSystem, etc.).
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class RunProgressionManager : MonoBehaviour
+    {
+        [Header("Graph Entry")]
+        [Tooltip("Starting Hub asset (e.g. Node_Hub).")]
+        [SerializeField] private RoomNodeSO hubNode;
+
+        [Header("Scene Wiring")]
+        [Tooltip("Empty transform under which room prefabs are spawned and destroyed.")]
+        [SerializeField] private Transform roomContainer;
+
+        [SerializeField] private bool startInHubOnPlay = true;
+
+        private readonly Stack<RoomVisitRecord> _history = new();
+        private RoomInstance _activeRoomInstance;
+        private bool _isTransitioning;
+
+        public RoomVisitRecord CurrentVisit { get; private set; }
+        public RoomNodeSO CurrentNode => CurrentVisit?.Node;
+        public RoomInstance ActiveRoomInstance => _activeRoomInstance;
+        public bool IsCurrentRoomCleared => CurrentVisit != null && CurrentVisit.IsCleared;
+        public int Depth => _history.Count;
+
+        public bool CanGoBack =>
+            !_isTransitioning &&
+            _history.Count > 0 &&
+            CurrentNode != null &&
+            CurrentNode.AllowGoBack;
+
+        // --- Plug-in Events (Future systems subscribe here) ---
+        /// <summary>Fired right before the previous room is destroyed.</summary>
+        public event Action<RoomNodeSO> OnRoomLoading;
+
+        /// <summary>Fired after the new room prefab is spawned. Spawn party/enemies/loot here.</summary>
+        public event Action<RoomVisitRecord, RoomInstance> OnRoomEntered;
+
+        /// <summary>Fired when the current room becomes cleared and exits unlock.</summary>
+        public event Action<RoomVisitRecord> OnRoomCleared;
+
+        /// <summary>Fired when a loot chest or healing item ID is marked collected in this room.</summary>
+        public event Action<RoomVisitRecord, string> OnPickupCollected;
+
+        /// <summary>Fired before history resets on extraction so loot/Codex/Ether can be banked.</summary>
+        public event Action<RoomVisitRecord> OnExtractToHub;
+
+        /// <summary>Fired when a run ends (Victory, Extracted, Defeated, Aborted).</summary>
+        public event Action<RunEndReason> OnRunEnded;
+
+        private void Start()
+        {
+            if (startInHubOnPlay && hubNode != null)
+            {
+                EnterHub(resetHistory: true);
+            }
+            else if (startInHubOnPlay)
+            {
+                Debug.LogError("[RunProgressionManager] Hub Node is not assigned in the Inspector.", this);
+            }
+        }
+
+        /// <summary>Returns to the Hub and clears run history.</summary>
+        public void EnterHub(bool resetHistory = true)
+        {
+            if (hubNode == null)
+            {
+                Debug.LogError("[RunProgressionManager] Cannot enter Hub: hubNode is null.", this);
+                return;
+            }
+
+            if (resetHistory)
+            {
+                _history.Clear();
+            }
+
+            LoadVisit(new RoomVisitRecord(hubNode), pushCurrentToHistory: false);
+        }
+
+        /// <summary>
+        /// Attempts to leave the current room through exits[exitIndex].
+        /// Locked rooms cannot be exited until NotifyRoomCleared() is called.
+        /// </summary>
+        public bool SelectExit(int exitIndex)
+        {
+            if (_isTransitioning || CurrentVisit == null) return false;
+
+            if (!CurrentVisit.IsCleared)
+            {
+                Debug.LogWarning($"[RunProgressionManager] '{CurrentNode.DisplayName}' is not cleared yet. Exits are locked.", this);
+                return false;
+            }
+
+            IReadOnlyList<GateDefinition> exits = CurrentNode.Exits;
+            if (exitIndex < 0 || exitIndex >= exits.Count)
+            {
+                Debug.LogError($"[RunProgressionManager] Invalid exit index {exitIndex} on '{CurrentNode.DisplayName}'.", this);
+                return false;
+            }
+
+            GateDefinition gate = exits[exitIndex];
+            switch (gate.Action)
+            {
+                case GateAction.ExtractToHub:
+                    ExtractToHub();
+                    return true;
+
+                case GateAction.FinishRun:
+                    OnRunEnded?.Invoke(RunEndReason.Victory);
+                    EnterHub(resetHistory: true);
+                    return true;
+
+                case GateAction.StartRun:
+                case GateAction.Advance:
+                    if (gate.TargetNode == null)
+                    {
+                        Debug.LogError($"[RunProgressionManager] Gate '{gate.GateLabel}' on '{CurrentNode.DisplayName}' has no Target Node assigned.", this);
+                        return false;
+                    }
+                    bool pushHistory = gate.Action == GateAction.Advance;
+                    LoadVisit(new RoomVisitRecord(gate.TargetNode), pushHistory);
+                    return true;
+
+                default:
+                    Debug.LogError($"[RunProgressionManager] Unhandled GateAction: {gate.Action}", this);
+                    return false;
+            }
+        }
+
+        /// <summary>Call when the room's encounter/objective finishes (e.g. all enemies defeated).</summary>
+        public void NotifyRoomCleared()
+        {
+            if (CurrentVisit == null || CurrentVisit.IsCleared) return;
+
+            CurrentVisit.IsCleared = true;
+            OnRoomCleared?.Invoke(CurrentVisit);
+        }
+
+        /// <summary>Records that a loot chest or healing item in the current room was collected.</summary>
+        public bool MarkPickupCollected(string pickupId)
+        {
+            if (CurrentVisit == null) return false;
+            if (!CurrentVisit.MarkCollected(pickupId)) return false;
+
+            OnPickupCollected?.Invoke(CurrentVisit, pickupId);
+            return true;
+        }
+
+        public bool HasCollectedPickup(string pickupId) =>
+            CurrentVisit != null && CurrentVisit.HasCollected(pickupId);
+
+        /// <summary>Pops the previous room visit from history, preserving cleared & loot state.</summary>
+        public bool GoBack()
+        {
+            if (!CanGoBack) return false;
+
+            RoomVisitRecord previous = _history.Pop();
+            LoadVisit(previous, pushCurrentToHistory: false);
+            return true;
+        }
+
+        /// <summary>Banks loot via OnExtractToHub, clears run history, and returns directly to Hub.</summary>
+        public void ExtractToHub()
+        {
+            if (_isTransitioning) return;
+
+            OnExtractToHub?.Invoke(CurrentVisit);
+            OnRunEnded?.Invoke(RunEndReason.Extracted);
+            EnterHub(resetHistory: true);
+        }
+
+        private void LoadVisit(RoomVisitRecord nextVisit, bool pushCurrentToHistory)
+        {
+            if (nextVisit?.Node == null || nextVisit.Node.RoomPrefab == null)
+            {
+                Debug.LogError("[RunProgressionManager] Target room node or its Room Prefab is missing.", this);
+                return;
+            }
+
+            _isTransitioning = true;
+
+            try
+            {
+                OnRoomLoading?.Invoke(nextVisit.Node);
+
+                if (pushCurrentToHistory && CurrentVisit != null)
+                {
+                    _history.Push(CurrentVisit);
+                }
+
+                if (_activeRoomInstance != null)
+                {
+                    Destroy(_activeRoomInstance.gameObject);
+                    _activeRoomInstance = null;
+                }
+
+                Transform parent = roomContainer != null ? roomContainer : transform;
+                _activeRoomInstance = Instantiate(nextVisit.Node.RoomPrefab, parent);
+                _activeRoomInstance.transform.localPosition = Vector3.zero;
+                _activeRoomInstance.transform.localRotation = Quaternion.identity;
+
+                CurrentVisit = nextVisit;
+                OnRoomEntered?.Invoke(CurrentVisit, _activeRoomInstance);
+            }
+            finally
+            {
+                _isTransitioning = false;
+            }
+        }
+    }
+}
+
