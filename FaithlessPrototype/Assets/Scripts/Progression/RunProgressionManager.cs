@@ -254,20 +254,26 @@ namespace Faithless.Progression
         {
             if (startingBranchPool == null || startingBranchPool.Count == 0) return null;
 
-            // Collect non-null entries so an empty Inspector slot never causes an error.
-            var validBranches = new List<RoomNodeSO>(startingBranchPool.Count);
+            // Zero-allocation two-pass pick (no temporary List created on the heap).
+            int validCount = 0;
             for (int i = 0; i < startingBranchPool.Count; i++)
             {
-                if (startingBranchPool[i] != null)
-                {
-                    validBranches.Add(startingBranchPool[i]);
-                }
+                if (startingBranchPool[i] != null) validCount++;
             }
 
-            if (validBranches.Count == 0) return null;
+            if (validCount == 0) return null;
 
-            int randomIndex = UnityEngine.Random.Range(0, validBranches.Count);
-            return validBranches[randomIndex];
+            int targetValidIndex = UnityEngine.Random.Range(0, validCount);
+            int seenValid = 0;
+            for (int i = 0; i < startingBranchPool.Count; i++)
+            {
+                RoomNodeSO candidate = startingBranchPool[i];
+                if (candidate == null) continue;
+                if (seenValid == targetValidIndex) return candidate;
+                seenValid++;
+            }
+
+            return null;
         }
 
         private void LoadVisit(RoomVisitRecord nextVisit, bool pushCurrentToHistory)

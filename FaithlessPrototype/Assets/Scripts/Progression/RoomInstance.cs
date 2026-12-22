@@ -28,6 +28,7 @@ namespace Faithless.Progression
         public IReadOnlyList<Transform> EnemySpawnPoints => enemySpawnPoints;
         public IReadOnlyList<Transform> LootSpawnPoints => lootSpawnPoints;
 
+#if UNITY_EDITOR
         private void OnDrawGizmos()
         {
             DrawAnchorGizmos(playerSpawnPoints, new Color(0.15f, 0.85f, 1f, 0.9f), 0.35f); // Cyan = Party
@@ -47,6 +48,7 @@ namespace Faithless.Progression
                 Gizmos.DrawLine(points[i].position, points[i].position + points[i].forward * (radius * 1.6f));
             }
         }
+#endif
     }
 }
 

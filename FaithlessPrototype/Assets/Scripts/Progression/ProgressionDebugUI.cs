@@ -6,8 +6,8 @@ namespace Faithless.Progression
     /// Temporary plug-in listener for testing progression without building Canvas UI,
     /// characters, combat, or 3D doors first.
     ///
-    /// Notice it ONLY talks to RunProgressionManager through its public API and events.
-    /// Remove this single component once your real HUD, party, and doors are in place.
+    /// Optimized so it does zero string building per frame (labels are rebuilt ONLY
+    /// when progression events fire) and is stripped completely from release builds.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class ProgressionDebugUI : MonoBehaviour
@@ -15,7 +15,22 @@ namespace Faithless.Progression
         [SerializeField] private RunProgressionManager manager;
         [SerializeField] private bool showDebugPanel = true;
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        private static readonly Rect PanelRect = new(16f, 16f, 340f, 500f);
+        private static readonly GUILayoutOption BtnHeight28 = GUILayout.Height(28f);
+        private static readonly GUILayoutOption BtnHeight26 = GUILayout.Height(26f);
+        private static readonly GUILayoutOption BtnHeight24 = GUILayout.Height(24f);
+        private static readonly GUILayoutOption BtnHeight22 = GUILayout.Height(22f);
+
         private string _lastEventMessage = "Waiting for run start...";
+        private string _roomHeaderLabel = string.Empty;
+        private string _progressLabel = string.Empty;
+        private string _statusLabel = string.Empty;
+        private string _pickupsLabel = string.Empty;
+        private string _anchorsLabel = string.Empty;
+        private string _sampleLootId = string.Empty;
+        private string[] _exitLabels = System.Array.Empty<string>();
+        private bool _sampleLootCollected;
 
         private void Awake()
         {
@@ -35,6 +50,8 @@ namespace Faithless.Progression
             manager.OnExtractToHub += HandleExtractToHub;
             manager.OnRunEnded += HandleRunEnded;
             manager.OnTutorialCompleted += HandleTutorialCompleted;
+
+            RebuildCachedLabels();
         }
 
         private void OnDisable()
@@ -52,16 +69,19 @@ namespace Faithless.Progression
         private void HandleRoomEntered(RoomVisitRecord visit, RoomInstance instance)
         {
             _lastEventMessage = $"Entered {visit.Node.DisplayName} (Cleared: {visit.IsCleared})";
+            RebuildCachedLabels();
         }
 
         private void HandleRoomCleared(RoomVisitRecord visit)
         {
             _lastEventMessage = $"Cleared {visit.Node.DisplayName} — exits unlocked!";
+            RebuildCachedLabels();
         }
 
         private void HandlePickupCollected(RoomVisitRecord visit, string pickupId)
         {
             _lastEventMessage = $"Collected '{pickupId}' in {visit.Node.DisplayName}";
+            RebuildCachedLabels();
         }
 
         private void HandleExtractToHub(RoomVisitRecord visit)
@@ -77,97 +97,123 @@ namespace Faithless.Progression
         private void HandleTutorialCompleted()
         {
             _lastEventMessage = "Tutorial completed! Future runs skip directly to a random branch.";
+            RebuildCachedLabels();
         }
 
-        private void OnGUI()
+        private void RebuildCachedLabels()
         {
-            if (!showDebugPanel || manager == null || manager.CurrentNode == null) return;
+            if (manager == null || manager.CurrentNode == null) return;
 
             RoomNodeSO node = manager.CurrentNode;
             RoomVisitRecord visit = manager.CurrentVisit;
             RoomInstance instance = manager.ActiveRoomInstance;
 
-            const float width = 340f;
-            GUILayout.BeginArea(new Rect(16, 16, width, 500), GUI.skin.box);
-
-            GUILayout.Label($"<b>Room:</b> {node.DisplayName}  ({node.NodeType})");
-            GUILayout.Label($"Depth: {manager.Depth}  |  Tutorial Done: {(manager.HasCompletedTutorial ? "YES" : "NO")}");
-            GUILayout.Label($"Status: {(visit.IsCleared ? "CLEARED (Exits Open)" : "LOCKED (Combat Active)")}");
-            GUILayout.Label($"Collected Pickups (this room): {visit.CollectedPickupIds.Count}");
+            _roomHeaderLabel = $"<b>Room:</b> {node.DisplayName}  ({node.NodeType})";
+            _progressLabel = $"Depth: {manager.Depth}  |  Tutorial Done: {(manager.HasCompletedTutorial ? "YES" : "NO")}";
+            _statusLabel = visit.IsCleared ? "Status: CLEARED (Exits Open)" : "Status: LOCKED (Combat Active)";
+            _pickupsLabel = $"Collected Pickups (this room): {visit.CollectedPickupIds.Count}";
 
             if (instance != null)
             {
                 int p = instance.PlayerSpawnPoints != null ? instance.PlayerSpawnPoints.Count : 0;
                 int e = instance.EnemySpawnPoints != null ? instance.EnemySpawnPoints.Count : 0;
                 int l = instance.LootSpawnPoints != null ? instance.LootSpawnPoints.Count : 0;
-                GUILayout.Label($"Spawn Anchors  —  Party: {p}  |  Enemies: {e}  |  Loot: {l}");
+                _anchorsLabel = $"Spawn Anchors  —  Party: {p}  |  Enemies: {e}  |  Loot: {l}";
+            }
+            else
+            {
+                _anchorsLabel = "Spawn Anchors  —  Party: 0  |  Enemies: 0  |  Loot: 0";
             }
 
-            GUILayout.Space(6);
-            GUILayout.Label($"<i>{_lastEventMessage}</i>");
-            GUILayout.Space(8);
+            _sampleLootId = $"{node.RoomId}_chest_01";
+            _sampleLootCollected = manager.HasCollectedPickup(_sampleLootId);
 
-            // Simulate combat clear
+            int exitCount = node.Exits.Count;
+            if (_exitLabels.Length != exitCount)
+            {
+                _exitLabels = new string[exitCount];
+            }
+
+            for (int i = 0; i < exitCount; i++)
+            {
+                GateDefinition gate = node.Exits[i];
+                string rewardTag = gate.RewardType == RewardType.None ? string.Empty : $" [{gate.RewardType}]";
+                _exitLabels[i] = $"{gate.GateLabel}{rewardTag}  ({gate.Action})";
+            }
+        }
+
+        private void OnGUI()
+        {
+            if (!showDebugPanel || manager == null || manager.CurrentNode == null) return;
+
+            RoomVisitRecord visit = manager.CurrentVisit;
+
+            GUILayout.BeginArea(PanelRect, GUI.skin.box);
+
+            GUILayout.Label(_roomHeaderLabel);
+            GUILayout.Label(_progressLabel);
+            GUILayout.Label(_statusLabel);
+            GUILayout.Label(_pickupsLabel);
+            GUILayout.Label(_anchorsLabel);
+
+            GUILayout.Space(6f);
+            GUILayout.Label(_lastEventMessage);
+            GUILayout.Space(8f);
+
             GUI.enabled = !visit.IsCleared;
-            if (GUILayout.Button("Simulate: Defeat Enemies (Clear Room)", GUILayout.Height(26)))
+            if (GUILayout.Button("Simulate: Defeat Enemies (Clear Room)", BtnHeight26))
             {
                 manager.NotifyRoomCleared();
             }
 
-            // Simulate collecting a loot chest / healing item
-            GUI.enabled = true;
-            string sampleLootId = $"{node.RoomId}_chest_01";
-            bool alreadyLooted = manager.HasCollectedPickup(sampleLootId);
-            GUI.enabled = !alreadyLooted;
-            if (GUILayout.Button(alreadyLooted ? "Sample Loot Already Collected" : "Simulate: Collect Loot / Heal", GUILayout.Height(24)))
+            GUI.enabled = !_sampleLootCollected;
+            if (GUILayout.Button(_sampleLootCollected ? "Sample Loot Already Collected" : "Simulate: Collect Loot / Heal", BtnHeight24))
             {
-                manager.MarkPickupCollected(sampleLootId);
+                manager.MarkPickupCollected(_sampleLootId);
             }
 
-            GUILayout.Space(8);
+            GUILayout.Space(8f);
             GUILayout.Label("<b>Exits:</b>");
 
             GUI.enabled = visit.IsCleared;
-            if (node.Exits.Count == 0)
+            if (_exitLabels.Length == 0)
             {
                 GUILayout.Label("  (No exits configured on this RoomNodeSO)");
             }
             else
             {
-                for (int i = 0; i < node.Exits.Count; i++)
+                for (int i = 0; i < _exitLabels.Length; i++)
                 {
-                    GateDefinition gate = node.Exits[i];
-                    string rewardTag = gate.RewardType == RewardType.None ? "" : $" [{gate.RewardType}]";
-                    string label = $"{gate.GateLabel}{rewardTag}  ({gate.Action})";
-                    if (GUILayout.Button(label, GUILayout.Height(28)))
+                    if (GUILayout.Button(_exitLabels[i], BtnHeight28))
                     {
                         manager.SelectExit(i);
                     }
                 }
             }
 
-            GUILayout.Space(8);
+            GUILayout.Space(8f);
             GUI.enabled = manager.CanGoBack;
-            if (GUILayout.Button("<- Go Back (Preserve State)", GUILayout.Height(26)))
+            if (GUILayout.Button("<- Go Back (Preserve State)", BtnHeight26))
             {
                 manager.GoBack();
             }
 
             GUI.enabled = true;
-            if (GUILayout.Button("Reset to Hub", GUILayout.Height(24)))
+            if (GUILayout.Button("Reset to Hub", BtnHeight24))
             {
                 manager.EnterHub(resetHistory: true);
             }
 
             GUI.enabled = manager.HasCompletedTutorial;
-            if (GUILayout.Button("Reset Tutorial Flag (Test 1st Run)", GUILayout.Height(22)))
+            if (GUILayout.Button("Reset Tutorial Flag (Test 1st Run)", BtnHeight22))
             {
                 manager.ResetTutorialFlag();
                 _lastEventMessage = "Tutorial flag reset — next run from Hub enters Tutorial.";
+                RebuildCachedLabels();
             }
 
             GUILayout.EndArea();
         }
+#endif
     }
 }
-
