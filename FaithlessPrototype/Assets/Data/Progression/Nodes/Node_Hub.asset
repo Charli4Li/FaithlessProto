@@ -13,13 +13,13 @@ MonoBehaviour:
   m_Name: Node_Hub
   m_EditorClassIdentifier: Assembly-CSharp::Faithless.Progression.RoomNodeSO
   roomId: Hub
-  displayName: Node_Hub
+  displayName: 'Hub Area'
   nodeType: 0
   roomPrefab: {fileID: 314540166732245677, guid: abde793e6dec24045bdd068abf520666, type: 3}
   startUnlocked: 1
   allowGoBack: 0
   exits:
-  - gateLabel: Enter V1
+  - gateLabel: 'Start Run'
     action: 1
     rewardType: 0
-    targetNode: {fileID: 11400000, guid: 46659d86777fad040887a5f48d12c8a7, type: 2}
+    targetNode: {fileID: 0}

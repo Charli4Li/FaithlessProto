@@ -34,6 +34,7 @@ namespace Faithless.Progression
             manager.OnPickupCollected += HandlePickupCollected;
             manager.OnExtractToHub += HandleExtractToHub;
             manager.OnRunEnded += HandleRunEnded;
+            manager.OnTutorialCompleted += HandleTutorialCompleted;
         }
 
         private void OnDisable()
@@ -45,6 +46,7 @@ namespace Faithless.Progression
             manager.OnPickupCollected -= HandlePickupCollected;
             manager.OnExtractToHub -= HandleExtractToHub;
             manager.OnRunEnded -= HandleRunEnded;
+            manager.OnTutorialCompleted -= HandleTutorialCompleted;
         }
 
         private void HandleRoomEntered(RoomVisitRecord visit, RoomInstance instance)
@@ -72,6 +74,11 @@ namespace Faithless.Progression
             _lastEventMessage = $"Run ended: {reason}";
         }
 
+        private void HandleTutorialCompleted()
+        {
+            _lastEventMessage = "Tutorial completed! Future runs skip directly to a random branch.";
+        }
+
         private void OnGUI()
         {
             if (!showDebugPanel || manager == null || manager.CurrentNode == null) return;
@@ -80,11 +87,12 @@ namespace Faithless.Progression
             RoomVisitRecord visit = manager.CurrentVisit;
             RoomInstance instance = manager.ActiveRoomInstance;
 
-            const float width = 330f;
-            GUILayout.BeginArea(new Rect(16, 16, width, 460), GUI.skin.box);
+            const float width = 340f;
+            GUILayout.BeginArea(new Rect(16, 16, width, 500), GUI.skin.box);
 
             GUILayout.Label($"<b>Room:</b> {node.DisplayName}  ({node.NodeType})");
-            GUILayout.Label($"Depth: {manager.Depth}  |  Status: {(visit.IsCleared ? "CLEARED (Exits Open)" : "LOCKED (Combat Active)")}");
+            GUILayout.Label($"Depth: {manager.Depth}  |  Tutorial Done: {(manager.HasCompletedTutorial ? "YES" : "NO")}");
+            GUILayout.Label($"Status: {(visit.IsCleared ? "CLEARED (Exits Open)" : "LOCKED (Combat Active)")}");
             GUILayout.Label($"Collected Pickups (this room): {visit.CollectedPickupIds.Count}");
 
             if (instance != null)
@@ -149,6 +157,13 @@ namespace Faithless.Progression
             if (GUILayout.Button("Reset to Hub", GUILayout.Height(24)))
             {
                 manager.EnterHub(resetHistory: true);
+            }
+
+            GUI.enabled = manager.HasCompletedTutorial;
+            if (GUILayout.Button("Reset Tutorial Flag (Test 1st Run)", GUILayout.Height(22)))
+            {
+                manager.ResetTutorialFlag();
+                _lastEventMessage = "Tutorial flag reset — next run from Hub enters Tutorial.";
             }
 
             GUILayout.EndArea();

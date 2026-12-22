@@ -43,6 +43,13 @@ namespace Faithless.Progression
         [Tooltip("Starting Hub asset (e.g. Node_Hub).")]
         [SerializeField] private RoomNodeSO hubNode;
 
+        [Header("Run Entry Rules")]
+        [Tooltip("Entered ONCE on the player's very first run from Hub. Leave empty to skip tutorial.")]
+        [SerializeField] private RoomNodeSO tutorialNode;
+
+        [Tooltip("Randomly chosen starting room after Tutorial (first run) or directly from Hub (subsequent runs).")]
+        [SerializeField] private List<RoomNodeSO> startingBranchPool = new();
+
         [Header("Scene Wiring")]
         [Tooltip("Empty transform under which room prefabs are spawned and destroyed.")]
         [SerializeField] private Transform roomContainer;
@@ -57,6 +64,7 @@ namespace Faithless.Progression
         public RoomNodeSO CurrentNode => CurrentVisit?.Node;
         public RoomInstance ActiveRoomInstance => _activeRoomInstance;
         public bool IsCurrentRoomCleared => CurrentVisit != null && CurrentVisit.IsCleared;
+        public bool HasCompletedTutorial { get; private set; }
         public int Depth => _history.Count;
 
         public bool CanGoBack =>
@@ -83,6 +91,9 @@ namespace Faithless.Progression
 
         /// <summary>Fired when a run ends (Victory, Extracted, Defeated, Aborted).</summary>
         public event Action<RunEndReason> OnRunEnded;
+
+        /// <summary>Fired once when the player finishes the Tutorial and unlocks random branch entry.</summary>
+        public event Action OnTutorialCompleted;
 
         private void Start()
         {
@@ -147,14 +158,15 @@ namespace Faithless.Progression
                     return true;
 
                 case GateAction.StartRun:
+                    return HandleStartRunGate(gate);
+
                 case GateAction.Advance:
                     if (gate.TargetNode == null)
                     {
                         Debug.LogError($"[RunProgressionManager] Gate '{gate.GateLabel}' on '{CurrentNode.DisplayName}' has no Target Node assigned.", this);
                         return false;
                     }
-                    bool pushHistory = gate.Action == GateAction.Advance;
-                    LoadVisit(new RoomVisitRecord(gate.TargetNode), pushHistory);
+                    LoadVisit(new RoomVisitRecord(gate.TargetNode), pushCurrentToHistory: true);
                     return true;
 
                 default:
@@ -203,6 +215,59 @@ namespace Faithless.Progression
             OnExtractToHub?.Invoke(CurrentVisit);
             OnRunEnded?.Invoke(RunEndReason.Extracted);
             EnterHub(resetHistory: true);
+        }
+
+        /// <summary>Resets the tutorial completion flag (useful for testing first-time onboarding).</summary>
+        public void ResetTutorialFlag()
+        {
+            HasCompletedTutorial = false;
+        }
+
+        private bool HandleStartRunGate(GateDefinition gate)
+        {
+            // First time leaving Hub: route to Tutorial if assigned.
+            if (CurrentNode == hubNode && !HasCompletedTutorial && tutorialNode != null)
+            {
+                LoadVisit(new RoomVisitRecord(tutorialNode), pushCurrentToHistory: false);
+                return true;
+            }
+
+            // Finishing Tutorial marks it complete so future Hub runs skip straight to a random branch.
+            if (tutorialNode != null && CurrentNode == tutorialNode && !HasCompletedTutorial)
+            {
+                HasCompletedTutorial = true;
+                OnTutorialCompleted?.Invoke();
+            }
+
+            RoomNodeSO nextStart = PickRandomStartBranch() ?? gate.TargetNode;
+            if (nextStart == null)
+            {
+                Debug.LogError("[RunProgressionManager] Starting Branch Pool is empty and gate has no Target Node fallback.", this);
+                return false;
+            }
+
+            LoadVisit(new RoomVisitRecord(nextStart), pushCurrentToHistory: false);
+            return true;
+        }
+
+        private RoomNodeSO PickRandomStartBranch()
+        {
+            if (startingBranchPool == null || startingBranchPool.Count == 0) return null;
+
+            // Collect non-null entries so an empty Inspector slot never causes an error.
+            var validBranches = new List<RoomNodeSO>(startingBranchPool.Count);
+            for (int i = 0; i < startingBranchPool.Count; i++)
+            {
+                if (startingBranchPool[i] != null)
+                {
+                    validBranches.Add(startingBranchPool[i]);
+                }
+            }
+
+            if (validBranches.Count == 0) return null;
+
+            int randomIndex = UnityEngine.Random.Range(0, validBranches.Count);
+            return validBranches[randomIndex];
         }
 
         private void LoadVisit(RoomVisitRecord nextVisit, bool pushCurrentToHistory)

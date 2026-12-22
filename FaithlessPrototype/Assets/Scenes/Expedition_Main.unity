@@ -179,6 +179,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Faithless.Progression.RunProgressionManager
   hubNode: {fileID: 11400000, guid: 467654ebae7ed72429949fa3d9e1bcbd, type: 2}
+  tutorialNode: {fileID: 11400000, guid: a0000000000040008000000000000001, type: 2}
+  startingBranchPool:
+  - {fileID: 11400000, guid: a0000000000040008000000000000101, type: 2}
+  - {fileID: 11400000, guid: a0000000000040008000000000000201, type: 2}
+  - {fileID: 11400000, guid: a0000000000040008000000000000301, type: 2}
   roomContainer: {fileID: 156502395}
   startInHubOnPlay: 1
 --- !u!1 &156502394

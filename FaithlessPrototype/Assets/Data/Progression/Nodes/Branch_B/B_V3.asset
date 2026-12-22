@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ebc3e4ebdbf84e40b1591ef7209a398, type: 3}
+  m_Name: B_V3
+  m_EditorClassIdentifier: Assembly-CSharp::Faithless.Progression.RoomNodeSO
+  roomId: B_V3
+  displayName: 'Branch B - V3 (Start)'
+  nodeType: 2
+  roomPrefab: {fileID: 9203317613720790632, guid: 2cc56628a9d2504499505fd3dda178a0, type: 3}
+  startUnlocked: 0
+  allowGoBack: 0
+  exits:
+  - gateLabel: 'Right -> V2'
+    action: 0
+    rewardType: 0
+    targetNode: {fileID: 11400000, guid: a0000000000040008000000000000202, type: 2}
+  - gateLabel: 'Down -> V1'
+    action: 0
+    rewardType: 0
+    targetNode: {fileID: 11400000, guid: a0000000000040008000000000000203, type: 2}

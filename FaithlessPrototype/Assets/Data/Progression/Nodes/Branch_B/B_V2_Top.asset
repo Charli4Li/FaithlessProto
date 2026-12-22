@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ebc3e4ebdbf84e40b1591ef7209a398, type: 3}
+  m_Name: B_V2_Top
+  m_EditorClassIdentifier: Assembly-CSharp::Faithless.Progression.RoomNodeSO
+  roomId: B_V2_Top
+  displayName: 'Branch B - V2 (Top)'
+  nodeType: 2
+  roomPrefab: {fileID: 1879653012799351354, guid: c04d0beb8e8f65b4289851805c43b47e, type: 3}
+  startUnlocked: 0
+  allowGoBack: 1
+  exits:
+  - gateLabel: 'Right -> Boss Arena'
+    action: 0
+    rewardType: 0
+    targetNode: {fileID: 11400000, guid: 2d1f3fc451d4f454db6b442a3f419040, type: 2}
+  - gateLabel: 'Down -> Resting Area'
+    action: 0
+    rewardType: 4
+    targetNode: {fileID: 11400000, guid: a0000000000040008000000000000205, type: 2}
