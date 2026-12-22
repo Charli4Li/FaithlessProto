@@ -19,11 +19,11 @@ MonoBehaviour:
   startUnlocked: 0
   allowGoBack: 0
   exits:
-  - gateLabel: 'Right -> V1'
+  - gateLabel: 'Greedy: Witchbrand -> V1'
     action: 0
-    rewardType: 0
+    rewardType: 1
     targetNode: {fileID: 11400000, guid: a0000000000040008000000000000302, type: 2}
-  - gateLabel: 'Down -> V3'
+  - gateLabel: 'Safe: Ether / Heal -> V3'
     action: 0
-    rewardType: 0
-    targetNode: {fileID: 11400000, guid: a0000000000040008000000000000303, type: 2}
+    rewardType: 7
+    targetNode: {fileID: 11400000, guid: a0000000000040008000000000000304, type: 2}

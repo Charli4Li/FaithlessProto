@@ -10,20 +10,16 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4ebc3e4ebdbf84e40b1591ef7209a398, type: 3}
-  m_Name: B_V1
+  m_Name: C_V3_Bonus
   m_EditorClassIdentifier: Assembly-CSharp::Faithless.Progression.RoomNodeSO
-  roomId: B_V1
-  displayName: 'Branch B - V1'
+  roomId: C_V3_Bonus
+  displayName: 'Branch C - V3 (Bonus)'
   nodeType: 2
-  roomPrefab: {fileID: 197579548769380755, guid: 92812b131b7611342843c1a8db39f0e2, type: 3}
+  roomPrefab: {fileID: 9203317613720790632, guid: 2cc56628a9d2504499505fd3dda178a0, type: 3}
   startUnlocked: 0
   allowGoBack: 1
   exits:
-  - gateLabel: 'Right -> Resting Area'
+  - gateLabel: 'To Resting Area'
     action: 0
     rewardType: 4
-    targetNode: {fileID: 11400000, guid: a0000000000040008000000000000205, type: 2}
-  - gateLabel: 'Down -> V2'
-    action: 0
-    rewardType: 0
-    targetNode: {fileID: 11400000, guid: a0000000000040008000000000000204, type: 2}
+    targetNode: {fileID: 11400000, guid: a0000000000040008000000000000305, type: 2}

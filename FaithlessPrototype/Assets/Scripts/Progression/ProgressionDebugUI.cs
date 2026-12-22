@@ -15,7 +15,7 @@ namespace Faithless.Progression
         [SerializeField] private RunProgressionManager manager;
         [SerializeField] private bool showDebugPanel = true;
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
         private static readonly Rect PanelRect = new(16f, 16f, 340f, 500f);
         private static readonly GUILayoutOption BtnHeight28 = GUILayout.Height(28f);
         private static readonly GUILayoutOption BtnHeight26 = GUILayout.Height(26f);
@@ -196,12 +196,6 @@ namespace Faithless.Progression
             if (GUILayout.Button("<- Go Back (Preserve State)", BtnHeight26))
             {
                 manager.GoBack();
-            }
-
-            GUI.enabled = true;
-            if (GUILayout.Button("Reset to Hub", BtnHeight24))
-            {
-                manager.EnterHub(resetHistory: true);
             }
 
             GUI.enabled = manager.HasCompletedTutorial;

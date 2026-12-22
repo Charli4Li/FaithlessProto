@@ -28,7 +28,9 @@ namespace Faithless.Progression
         Ether,
         Event,
         Refill,
-        Extract
+        Extract,
+        Relic,
+        Heal
     }
 
     public enum RunEndReason

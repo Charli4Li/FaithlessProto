@@ -10,20 +10,16 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4ebc3e4ebdbf84e40b1591ef7209a398, type: 3}
-  m_Name: A_Rest_Bottom
+  m_Name: A_V2_Safe
   m_EditorClassIdentifier: Assembly-CSharp::Faithless.Progression.RoomNodeSO
-  roomId: A_Rest_Bottom
-  displayName: 'Branch A - Resting Area (Bottom)'
-  nodeType: 3
-  roomPrefab: {fileID: 8175452563742273035, guid: 9fc4cbbbefb0ccd4db0d867a66b5c096, type: 3}
-  startUnlocked: 1
+  roomId: A_V2_Safe
+  displayName: 'Branch A - V2 (Safe)'
+  nodeType: 2
+  roomPrefab: {fileID: 1879653012799351354, guid: c04d0beb8e8f65b4289851805c43b47e, type: 3}
+  startUnlocked: 0
   allowGoBack: 1
   exits:
-  - gateLabel: 'Stock Up -> Boss Arena'
+  - gateLabel: 'To Resting Area'
     action: 0
     rewardType: 4
-    targetNode: {fileID: 11400000, guid: 2d1f3fc451d4f454db6b442a3f419040, type: 2}
-  - gateLabel: 'Extract to Hub'
-    action: 2
-    rewardType: 5
-    targetNode: {fileID: 0}
+    targetNode: {fileID: 11400000, guid: a0000000000040008000000000000103, type: 2}

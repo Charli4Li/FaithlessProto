@@ -99,7 +99,7 @@ namespace Faithless.Progression
         {
             if (startInHubOnPlay && hubNode != null)
             {
-                EnterHub(resetHistory: true);
+                ReturnToHub();
             }
             else if (startInHubOnPlay)
             {
@@ -107,8 +107,7 @@ namespace Faithless.Progression
             }
         }
 
-        /// <summary>Returns to the Hub and clears run history.</summary>
-        public void EnterHub(bool resetHistory = true)
+        private void ReturnToHub()
         {
             if (hubNode == null)
             {
@@ -116,11 +115,7 @@ namespace Faithless.Progression
                 return;
             }
 
-            if (resetHistory)
-            {
-                _history.Clear();
-            }
-
+            _history.Clear();
             LoadVisit(new RoomVisitRecord(hubNode), pushCurrentToHistory: false);
         }
 
@@ -154,7 +149,7 @@ namespace Faithless.Progression
 
                 case GateAction.FinishRun:
                     OnRunEnded?.Invoke(RunEndReason.Victory);
-                    EnterHub(resetHistory: true);
+                    ReturnToHub();
                     return true;
 
                 case GateAction.StartRun:
@@ -214,7 +209,7 @@ namespace Faithless.Progression
 
             OnExtractToHub?.Invoke(CurrentVisit);
             OnRunEnded?.Invoke(RunEndReason.Extracted);
-            EnterHub(resetHistory: true);
+            ReturnToHub();
         }
 
         /// <summary>Resets the tutorial completion flag (useful for testing first-time onboarding).</summary>
