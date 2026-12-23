@@ -31,6 +31,17 @@ namespace Faithless.Progression
     }
 
     /// <summary>
+    /// Optional plug-in seam for room transitions (fade to black, iris wipe, dissolve, etc.).
+    /// No transition is implemented yet — when you decide on one later, implement this interface
+    /// and call RunProgressionManager.SetTransition(this). Call swapRoom() while hidden and
+    /// onComplete() when the transition finishes.
+    /// </summary>
+    public interface IRoomTransition
+    {
+        void Execute(Action swapRoom, Action onComplete);
+    }
+
+    /// <summary>
     /// Core room progression orchestrator.
     /// Intentionally knows nothing about player stats, enemy AI, loot effects, or UI.
     /// Those systems subscribe to the events below (PartySpawner, CombatManager,
@@ -58,6 +69,7 @@ namespace Faithless.Progression
 
         private readonly Stack<RoomVisitRecord> _history = new();
         private RoomInstance _activeRoomInstance;
+        private IRoomTransition _transition;
         private bool _isTransitioning;
 
         public RoomVisitRecord CurrentVisit { get; private set; }
@@ -271,6 +283,15 @@ namespace Faithless.Progression
             return null;
         }
 
+        /// <summary>
+        /// Plugs in (or clears with null) a custom room transition without modifying this manager.
+        /// When null, rooms swap instantaneously with zero overhead.
+        /// </summary>
+        public void SetTransition(IRoomTransition transition)
+        {
+            _transition = transition;
+        }
+
         private void LoadVisit(RoomVisitRecord nextVisit, bool pushCurrentToHistory)
         {
             if (nextVisit?.Node == null || nextVisit.Node.RoomPrefab == null)
@@ -280,34 +301,47 @@ namespace Faithless.Progression
             }
 
             _isTransitioning = true;
+            OnRoomLoading?.Invoke(nextVisit.Node);
 
-            try
+            if (_transition == null)
             {
-                OnRoomLoading?.Invoke(nextVisit.Node);
-
-                if (pushCurrentToHistory && CurrentVisit != null)
+                // Instant zero-overhead swap when no transition system is plugged in.
+                try
                 {
-                    _history.Push(CurrentVisit);
+                    PerformRoomSwap(nextVisit, pushCurrentToHistory);
                 }
-
-                if (_activeRoomInstance != null)
+                finally
                 {
-                    Destroy(_activeRoomInstance.gameObject);
-                    _activeRoomInstance = null;
+                    _isTransitioning = false;
                 }
-
-                Transform parent = roomContainer != null ? roomContainer : transform;
-                _activeRoomInstance = Instantiate(nextVisit.Node.RoomPrefab, parent);
-                _activeRoomInstance.transform.localPosition = Vector3.zero;
-                _activeRoomInstance.transform.localRotation = Quaternion.identity;
-
-                CurrentVisit = nextVisit;
-                OnRoomEntered?.Invoke(CurrentVisit, _activeRoomInstance);
+                return;
             }
-            finally
+
+            _transition.Execute(
+                swapRoom: () => PerformRoomSwap(nextVisit, pushCurrentToHistory),
+                onComplete: () => _isTransitioning = false);
+        }
+
+        private void PerformRoomSwap(RoomVisitRecord nextVisit, bool pushCurrentToHistory)
+        {
+            if (pushCurrentToHistory && CurrentVisit != null)
             {
-                _isTransitioning = false;
+                _history.Push(CurrentVisit);
             }
+
+            if (_activeRoomInstance != null)
+            {
+                Destroy(_activeRoomInstance.gameObject);
+                _activeRoomInstance = null;
+            }
+
+            Transform parent = roomContainer != null ? roomContainer : transform;
+            _activeRoomInstance = Instantiate(nextVisit.Node.RoomPrefab, parent);
+            _activeRoomInstance.transform.localPosition = Vector3.zero;
+            _activeRoomInstance.transform.localRotation = Quaternion.identity;
+
+            CurrentVisit = nextVisit;
+            OnRoomEntered?.Invoke(CurrentVisit, _activeRoomInstance);
         }
     }
 }

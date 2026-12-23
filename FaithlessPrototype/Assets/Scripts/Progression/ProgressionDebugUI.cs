@@ -16,8 +16,7 @@ namespace Faithless.Progression
         [SerializeField] private bool showDebugPanel = true;
 
 #if UNITY_EDITOR || DEBUG
-        private static readonly Rect PanelRect = new(16f, 16f, 340f, 500f);
-        private static readonly GUILayoutOption BtnHeight28 = GUILayout.Height(28f);
+        private static readonly Rect PanelRect = new(16f, 16f, 340f, 350f);
         private static readonly GUILayoutOption BtnHeight26 = GUILayout.Height(26f);
         private static readonly GUILayoutOption BtnHeight24 = GUILayout.Height(24f);
         private static readonly GUILayoutOption BtnHeight22 = GUILayout.Height(22f);
@@ -29,7 +28,6 @@ namespace Faithless.Progression
         private string _pickupsLabel = string.Empty;
         private string _anchorsLabel = string.Empty;
         private string _sampleLootId = string.Empty;
-        private string[] _exitLabels = System.Array.Empty<string>();
         private bool _sampleLootCollected;
 
         private void Awake()
@@ -127,19 +125,6 @@ namespace Faithless.Progression
 
             _sampleLootId = $"{node.RoomId}_chest_01";
             _sampleLootCollected = manager.HasCollectedPickup(_sampleLootId);
-
-            int exitCount = node.Exits.Count;
-            if (_exitLabels.Length != exitCount)
-            {
-                _exitLabels = new string[exitCount];
-            }
-
-            for (int i = 0; i < exitCount; i++)
-            {
-                GateDefinition gate = node.Exits[i];
-                string rewardTag = gate.RewardType == RewardType.None ? string.Empty : $" [{gate.RewardType}]";
-                _exitLabels[i] = $"{gate.GateLabel}{rewardTag}  ({gate.Action})";
-            }
         }
 
         private void OnGUI()
@@ -173,23 +158,10 @@ namespace Faithless.Progression
             }
 
             GUILayout.Space(8f);
-            GUILayout.Label("<b>Exits:</b>");
-
-            GUI.enabled = visit.IsCleared;
-            if (_exitLabels.Length == 0)
-            {
-                GUILayout.Label("  (No exits configured on this RoomNodeSO)");
-            }
-            else
-            {
-                for (int i = 0; i < _exitLabels.Length; i++)
-                {
-                    if (GUILayout.Button(_exitLabels[i], BtnHeight28))
-                    {
-                        manager.SelectExit(i);
-                    }
-                }
-            }
+            GUI.enabled = true;
+            GUILayout.Label(visit.IsCleared
+                ? "<b>Exits:</b> Click the 3D door(s) in the scene"
+                : "<b>Exits:</b> Defeat enemies to unlock door(s)");
 
             GUILayout.Space(8f);
             GUI.enabled = manager.CanGoBack;

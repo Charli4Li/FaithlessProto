@@ -24,9 +24,13 @@ namespace Faithless.Progression
         [Tooltip("Spawn spots for loot chests, Ether pickups, or healing items.")]
         [SerializeField] private Transform[] lootSpawnPoints;
 
+        [Tooltip("Optional custom doorway positions. Leave empty to use DoorSystem's automatic Front / Right placement.")]
+        [SerializeField] private Transform[] doorSpawnPoints;
+
         public IReadOnlyList<Transform> PlayerSpawnPoints => playerSpawnPoints;
         public IReadOnlyList<Transform> EnemySpawnPoints => enemySpawnPoints;
         public IReadOnlyList<Transform> LootSpawnPoints => lootSpawnPoints;
+        public IReadOnlyList<Transform> DoorSpawnPoints => doorSpawnPoints;
 
 #if UNITY_EDITOR
         private void OnDrawGizmos()
@@ -34,6 +38,7 @@ namespace Faithless.Progression
             DrawAnchorGizmos(playerSpawnPoints, new Color(0.15f, 0.85f, 1f, 0.9f), 0.35f); // Cyan = Party
             DrawAnchorGizmos(enemySpawnPoints, new Color(1f, 0.25f, 0.25f, 0.9f), 0.35f);  // Red = Enemies
             DrawAnchorGizmos(lootSpawnPoints, new Color(1f, 0.85f, 0.15f, 0.9f), 0.28f);   // Yellow = Loot/Heal
+            DrawAnchorGizmos(doorSpawnPoints, new Color(0.25f, 1f, 0.45f, 0.9f), 0.45f);   // Green = Custom Doors
         }
 
         private static void DrawAnchorGizmos(Transform[] points, Color color, float radius)

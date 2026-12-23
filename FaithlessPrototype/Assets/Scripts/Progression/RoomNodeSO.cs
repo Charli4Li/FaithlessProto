@@ -48,8 +48,8 @@ namespace Faithless.Progression
     [Serializable]
     public sealed class GateDefinition
     {
-        [Tooltip("Text shown on the gate / debug button.")]
-        [SerializeField] private string gateLabel = "Exit";
+        [Tooltip("Optional override. Leave BLANK to auto-generate from Action + Reward + Target Node!")]
+        [SerializeField] private string gateLabel;
 
         [Tooltip("What selecting this gate does. ExtractToHub always returns to Hub regardless of Target Node.")]
         [SerializeField] private GateAction action = GateAction.Advance;
@@ -60,10 +60,41 @@ namespace Faithless.Progression
         [Tooltip("Destination room asset (ignored for ExtractToHub and FinishRun).")]
         [SerializeField] private RoomNodeSO targetNode;
 
-        public string GateLabel => gateLabel;
+        public string GateLabel => string.IsNullOrWhiteSpace(gateLabel) ? BuildAutoLabel() : gateLabel;
+        public string RawLabel => gateLabel;
         public GateAction Action => action;
         public RewardType RewardType => rewardType;
         public RoomNodeSO TargetNode => targetNode;
+
+        /// <summary>
+        /// Builds a clean label automatically from Action, RewardType, and TargetNode
+        /// so designers never have to type labels manually.
+        /// </summary>
+        public string BuildAutoLabel()
+        {
+            switch (action)
+            {
+                case GateAction.ExtractToHub:
+                    return "Extract to Hub";
+
+                case GateAction.FinishRun:
+                    return "Finish Run";
+
+                case GateAction.StartRun:
+                    return targetNode != null ? $"Start: {targetNode.DisplayName}" : "Start Run";
+
+                case GateAction.Advance:
+                default:
+                    string dest = targetNode != null ? targetNode.DisplayName : "Unassigned";
+                    return rewardType != RewardType.None
+                        ? $"{rewardType} -> {dest}"
+                        : $"To {dest}";
+            }
+        }
+
+#if UNITY_EDITOR
+        public void ClearLabelOverride() => gateLabel = string.Empty;
+#endif
     }
 
     /// <summary>
@@ -87,12 +118,14 @@ namespace Faithless.Progression
         [Tooltip("Prefab MUST have a RoomInstance component on its root GameObject.")]
         [SerializeField] private RoomInstance roomPrefab;
 
-        [Header("Rules")]
-        [Tooltip("True for Hub / Resting Area so exits work immediately. False for Combat rooms with enemies.")]
+        [Header("Rules (Auto-set when Node Type changes — override freely)")]
+        [Tooltip("True for Hub / Resting Area so exits work immediately. False for Combat/Tutorial/Boss rooms.")]
         [SerializeField] private bool startUnlocked;
 
         [Tooltip("Whether the player is allowed to go back to the previous room from here.")]
         [SerializeField] private bool allowGoBack = true;
+
+        [SerializeField, HideInInspector] private RoomNodeType lastNodeType = RoomNodeType.Combat;
 
         [Header("Exits")]
         [SerializeField] private List<GateDefinition> exits = new();
@@ -106,6 +139,17 @@ namespace Faithless.Progression
         public IReadOnlyList<GateDefinition> Exits => exits;
 
 #if UNITY_EDITOR
+        /// <summary>Clears manual exit label overrides so every door updates automatically.</summary>
+        [ContextMenu("Auto-Generate Exit Labels")]
+        private void AutoGenerateExitLabels()
+        {
+            for (int i = 0; i < exits.Count; i++)
+            {
+                exits[i]?.ClearLabelOverride();
+            }
+            UnityEditor.EditorUtility.SetDirty(this);
+        }
+
         private void OnValidate()
         {
             // Keep asset authoring frictionless: auto-fill ID and name when first created.
@@ -116,6 +160,57 @@ namespace Faithless.Progression
             if (string.IsNullOrWhiteSpace(displayName))
             {
                 displayName = name;
+            }
+
+            // Auto-apply sensible room rules ONLY when nodeType changes (manual overrides stay intact).
+            if (lastNodeType != nodeType)
+            {
+                ApplyDefaultRulesForType(nodeType);
+                lastNodeType = nodeType;
+            }
+
+            // Warn in Editor if two exits accidentally point to the exact same destination.
+            for (int i = 0; i < exits.Count; i++)
+            {
+                GateDefinition current = exits[i];
+                if (current == null) continue;
+
+                for (int prev = 0; prev < i; prev++)
+                {
+                    GateDefinition earlier = exits[prev];
+                    if (earlier == null) continue;
+
+                    if (earlier.Action == current.Action && earlier.TargetNode == current.TargetNode)
+                    {
+                        Debug.LogWarning($"[RoomNodeSO] '{name}' has duplicate exits '{earlier.GateLabel}' and '{current.GateLabel}' pointing to the same destination.", this);
+                        break;
+                    }
+                }
+            }
+        }
+
+        private void ApplyDefaultRulesForType(RoomNodeType type)
+        {
+            switch (type)
+            {
+                case RoomNodeType.Hub:
+                    startUnlocked = true;
+                    allowGoBack = false;
+                    break;
+                case RoomNodeType.RestingArea:
+                    startUnlocked = true;
+                    allowGoBack = true;
+                    break;
+                case RoomNodeType.Tutorial:
+                case RoomNodeType.BossArena:
+                    startUnlocked = false;
+                    allowGoBack = false;
+                    break;
+                case RoomNodeType.Combat:
+                default:
+                    startUnlocked = false;
+                    allowGoBack = true;
+                    break;
             }
         }
 #endif
