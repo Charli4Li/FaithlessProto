@@ -42,6 +42,9 @@ namespace Faithless.Progression
         [Tooltip("Which side the second door appears on when a room has 2 exits.")]
         [SerializeField] private SecondDoorSide secondDoorSide = SecondDoorSide.Right;
 
+        [Tooltip("Keep OFF when using ExtractAltar so Resting Area shows only the Boss door (no confusing second door).")]
+        [SerializeField] private bool spawnExtractAsDoor = false;
+
         [SerializeField] private Vector3 rightDoorLocalPos = new(4.4f, 1.4f, 0f);
         [SerializeField] private Vector3 rightDoorLocalEuler = new(0f, 90f, 0f);
 
@@ -160,6 +163,10 @@ namespace Faithless.Progression
             for (int i = 0; i < exitCount; i++)
             {
                 GateDefinition gate = exits[i];
+                if (!spawnExtractAsDoor && gate.Action == GateAction.ExtractToHub)
+                {
+                    continue;
+                }
                 if (IsDuplicateDestination(exits, i))
                 {
                     Debug.LogWarning($"[DoorSystem] Skipping duplicate exit '{gate.GateLabel}' on '{visit.Node.DisplayName}'.", this);
@@ -187,6 +194,10 @@ namespace Faithless.Progression
             for (int i = 0; i < exits.Count && slot < _roomCustomDoors.Count; i++)
             {
                 GateDefinition gate = exits[i];
+                if (!spawnExtractAsDoor && gate.Action == GateAction.ExtractToHub)
+                {
+                    continue;
+                }
                 if (IsDuplicateDestination(exits, i))
                 {
                     Debug.LogWarning($"[DoorSystem] Skipping duplicate exit '{gate.GateLabel}' on '{roomName}'.", this);

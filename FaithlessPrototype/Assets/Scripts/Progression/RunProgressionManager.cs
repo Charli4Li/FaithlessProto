@@ -68,6 +68,8 @@ namespace Faithless.Progression
         [SerializeField] private bool startInHubOnPlay = true;
 
         private readonly Stack<RoomVisitRecord> _history = new();
+        private readonly List<int> _branchShuffleBag = new(3);
+        private int _lastStartBranchIndex = -1;
         private RoomInstance _activeRoomInstance;
         private IRoomTransition _transition;
         private bool _isTransitioning;
@@ -257,30 +259,63 @@ namespace Faithless.Progression
             return true;
         }
 
+        /// <summary>
+        /// Copies visited history in chronological order (oldest -> most recent) with zero heap allocations.
+        /// Used by RunProgressMapUI and future minimap/breadcrumb displays.
+        /// </summary>
+        public void CopyHistoryNodes(List<RoomNodeSO> destination)
+        {
+            if (destination == null) return;
+            destination.Clear();
+
+            foreach (RoomVisitRecord record in _history)
+            {
+                if (record?.Node != null)
+                {
+                    destination.Add(record.Node);
+                }
+            }
+
+            // Stack enumerates top-to-bottom (newest -> oldest), so reverse in place.
+            destination.Reverse();
+        }
+
         private RoomNodeSO PickRandomStartBranch()
         {
             if (startingBranchPool == null || startingBranchPool.Count == 0) return null;
 
-            // Zero-allocation two-pass pick (no temporary List created on the heap).
-            int validCount = 0;
-            for (int i = 0; i < startingBranchPool.Count; i++)
+            // Shuffle-bag pick: visits every valid branch once before repeating, and avoids
+            // immediate back-to-back repeats across bag refills. Zero heap allocations.
+            if (_branchShuffleBag.Count == 0)
             {
-                if (startingBranchPool[i] != null) validCount++;
+                for (int i = 0; i < startingBranchPool.Count; i++)
+                {
+                    if (startingBranchPool[i] != null)
+                    {
+                        _branchShuffleBag.Add(i);
+                    }
+                }
+
+                if (_branchShuffleBag.Count == 0) return null;
             }
 
-            if (validCount == 0) return null;
+            int bagPick = UnityEngine.Random.Range(0, _branchShuffleBag.Count);
+            int poolIndex = _branchShuffleBag[bagPick];
 
-            int targetValidIndex = UnityEngine.Random.Range(0, validCount);
-            int seenValid = 0;
-            for (int i = 0; i < startingBranchPool.Count; i++)
+            // If a freshly refilled bag picked the exact same branch as last run, shift by 1.
+            if (_branchShuffleBag.Count > 1 && poolIndex == _lastStartBranchIndex)
             {
-                RoomNodeSO candidate = startingBranchPool[i];
-                if (candidate == null) continue;
-                if (seenValid == targetValidIndex) return candidate;
-                seenValid++;
+                bagPick = (bagPick + 1) % _branchShuffleBag.Count;
+                poolIndex = _branchShuffleBag[bagPick];
             }
 
-            return null;
+            // O(1) swap-remove from the bag
+            int lastBagIndex = _branchShuffleBag.Count - 1;
+            _branchShuffleBag[bagPick] = _branchShuffleBag[lastBagIndex];
+            _branchShuffleBag.RemoveAt(lastBagIndex);
+
+            _lastStartBranchIndex = poolIndex;
+            return startingBranchPool[poolIndex];
         }
 
         /// <summary>

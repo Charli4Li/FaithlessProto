@@ -131,6 +131,9 @@ GameObject:
   - component: {fileID: 70848399}
   - component: {fileID: 70848398}
   - component: {fileID: 70848400}
+  - component: {fileID: 70848401}
+  - component: {fileID: 70848402}
+  - component: {fileID: 70848403}
   m_Layer: 0
   m_Name: ProgressionSystem
   m_TagString: Untagged
@@ -205,6 +208,7 @@ MonoBehaviour:
   frontDoorLocalPos: {x: 0, y: 1.4, z: 4.4}
   frontDoorLocalEuler: {x: 0, y: 0, z: 0}
   secondDoorSide: 0
+  spawnExtractAsDoor: 0
   rightDoorLocalPos: {x: 4.4, y: 1.4, z: 0}
   rightDoorLocalEuler: {x: 0, y: 90, z: 0}
   leftDoorLocalPos: {x: -4.4, y: 1.4, z: 0}
@@ -647,3 +651,67 @@ MonoBehaviour:
   fadeDotThreshold: -0.35
   hideShadowsWhenFaded: 0
   showCutawayOutline: 0
+--- !u!114 &70848401
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 70848396}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a2000000000040008000000000000002, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Faithless.Atmosphere.RoomAtmosphereSystem
+  progressionManager: {fileID: 70848399}
+  directionalLight: {fileID: 410087040}
+  targetCamera: {fileID: 330585545}
+  moodsByType:
+  - nodeType: 0
+    mood: {fileID: 11400000, guid: a3000000000040008000000000000001, type: 2}
+  - nodeType: 1
+    mood: {fileID: 11400000, guid: a3000000000040008000000000000002, type: 2}
+  - nodeType: 2
+    mood: {fileID: 11400000, guid: a3000000000040008000000000000003, type: 2}
+  - nodeType: 3
+    mood: {fileID: 11400000, guid: a3000000000040008000000000000004, type: 2}
+  - nodeType: 4
+    mood: {fileID: 11400000, guid: a3000000000040008000000000000005, type: 2}
+  roomOverrides: []
+--- !u!114 &70848402
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 70848396}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d1000000000040008000000000000003, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Faithless.Progression.ExtractAltar
+  manager: {fileID: 70848399}
+  targetCamera: {fileID: 330585545}
+  cameraController: {fileID: 330585548}
+  customAltarPrefab: {fileID: 0}
+  localPositionInRoom: {x: -2.8, y: 0, z: 1.8}
+  pedestalMaterial: {fileID: 2100000, guid: e1000000000040008000000000000004, type: 2}
+  beaconMaterial: {fileID: 2100000, guid: e1000000000040008000000000000005, type: 2}
+  clickLayerMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  maxRaycastDistance: 120
+--- !u!114 &70848403
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 70848396}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b2000000000040008000000000000001, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Faithless.UI.RunProgressMapUI
+  manager: {fileID: 70848399}
+  showMap: 1
